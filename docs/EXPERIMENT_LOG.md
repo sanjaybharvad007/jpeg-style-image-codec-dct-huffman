@@ -13,3 +13,7 @@ Five images, twelve qualities.
 - Decoded file equals direct reconstruction on all five images.
 - Ablations at quality 75: no DC prediction 1.053×, row order 1.077×, full-resolution colour 1.290×.
 - Flat table at the same quality number: 0.50× to 0.77× the size with 0.1 to 3.1 dB lower PSNR.
+
+## 3. The flat-table comparison was meaningless
+
+Size and error both moved. Added a full rate-distortion curve for the flat table and compared at the standard table's bit rate (quality 70). The flat table has higher PSNR on all five images (by 0.6 to 2.0 dB) and higher SSIM on four.
