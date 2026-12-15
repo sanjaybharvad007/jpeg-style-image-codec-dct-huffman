@@ -122,3 +122,34 @@ def test_quality_trades_size_for_fidelity():
         sizes.append(len(data))
         quality.append(metrics.psnr(IMG, codec.decode(data)))
     assert sizes == sorted(sizes) and quality == sorted(quality)
+
+
+def test_info_accounts_for_every_byte_and_respects_the_entropy_bound():
+    info = {}
+    data = codec.encode(IMG, codec.Options(), info)
+    assert info["header_bytes"] + sum(info["plane_bytes"]) == len(data)
+    assert -8 * 3 < sum(info["bits"].values()) - 8 * sum(info["plane_bytes"]) <= 0   # only padding to whole bytes
+    for k in info["bits"]:
+        assert info["entropy_bits"][k] <= info["bits"][k] <= info["entropy_bits"][k] + info["symbols"][k]
+
+
+def test_metrics():
+    assert metrics.psnr(IMG, IMG) == float("inf") and metrics.ssim(IMG, IMG) == pytest.approx(1.0)
+    noisy = np.clip(IMG.astype(int) + np.random.default_rng(0).integers(-20, 21, IMG.shape), 0, 255).astype(np.uint8)
+    assert 20 < metrics.psnr(IMG, noisy) < 30 and metrics.ssim(IMG, noisy) < 0.95
+
+
+def test_bad_file_is_rejected():
+    with pytest.raises(ValueError):
+        codec.decode(b"JPEG" + bytes(20))
+
+
+def test_agrees_with_a_real_jpeg_encoder():
+    """Same tables and quality as libjpeg, so size and error should be close."""
+    buf = io.BytesIO()
+    Image.fromarray(IMG).save(buf, "JPEG", quality=75, optimize=True, subsampling=2)
+    theirs = np.asarray(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"))
+    data = codec.encode(IMG, codec.Options(quality=75))
+    ours = codec.decode(data)
+    assert abs(metrics.psnr(IMG, ours) - metrics.psnr(IMG, theirs)) < 1.0
+    assert 0.75 < len(data) / len(buf.getvalue()) < 1.25
