@@ -28,3 +28,11 @@ Each plane is its own bit stream. JPEG interleaves the planes block by block so 
 ## Canonical Huffman codes
 
 Only code lengths are stored. Both sides sort symbols by (length, symbol) and hand out consecutive codes, shifting left when the length grows. The decoder builds a map from (length, code) to symbol and reads one bit at a time until it has a match.
+
+## Symbols
+
+DC: the symbol is the number of bits in the difference from the previous block's DC; that many raw bits follow.
+
+AC: the symbol is `run × 16 + size`: how many zeros precede the value, and how many bits the value takes. Two special symbols: `0x00` means the rest of the block is zero, `0xF0` means sixteen zeros with no value. A block whose last coefficient is non-zero has no end marker.
+
+Values: a positive value is written as is. A negative value `v` of size `s` is written as `v + 2^s − 1`, which always starts with a 0 bit, so the first bit distinguishes sign.
