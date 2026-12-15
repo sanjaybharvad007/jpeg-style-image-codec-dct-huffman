@@ -17,3 +17,7 @@ Five images, twelve qualities.
 ## 3. The flat-table comparison was meaningless
 
 Size and error both moved. Added a full rate-distortion curve for the flat table and compared at the standard table's bit rate (quality 70). The flat table has higher PSNR on all five images (by 0.6 to 2.0 dB) and higher SSIM on four.
+
+## 4. Figures
+
+The ablation figure's value label ran into the neighbouring panel's axis labels; widened the gap.
