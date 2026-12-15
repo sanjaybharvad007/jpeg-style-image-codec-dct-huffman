@@ -100,3 +100,25 @@ def test_symbol_stream_round_trip_including_long_zero_runs():
             back = entropy.read_blocks(entropy.BitReader(w.to_bytes()), 50, *tables, order, predict)
             assert np.array_equal(back, levels)
     assert any(s == entropy.ZRL for s, _, _ in entropy.symbols(levels)[1])
+
+
+@pytest.mark.parametrize("opt", [codec.Options(), codec.Options(quality=20), codec.Options(quality=95, subsample=False),
+                                 codec.Options(flat_table=True), codec.Options(zigzag=False, predict_dc=False)])
+@pytest.mark.parametrize("img", [IMG, ODD], ids=["96x96", "61x83"])
+def test_decode_reproduces_exactly_what_the_encoder_quantized(opt, img):
+    """Everything after quantization is lossless, so decoding the file must
+    give bit for bit the image rebuilt directly from the quantized data."""
+    data = codec.encode(img, opt)
+    out = codec.decode(data)
+    assert out.shape == img.shape and out.dtype == np.uint8
+    assert np.array_equal(out, codec.reconstruct(codec.quantized(img, opt), img.shape[:2], opt))
+    assert metrics.psnr(img, out) > (20 if opt.quality <= 20 or opt.flat_table else 24)
+
+
+def test_quality_trades_size_for_fidelity():
+    sizes, quality = [], []
+    for q in (10, 30, 60, 90):
+        data = codec.encode(IMG, codec.Options(quality=q))
+        sizes.append(len(data))
+        quality.append(metrics.psnr(IMG, codec.decode(data)))
+    assert sizes == sorted(sizes) and quality == sorted(quality)
