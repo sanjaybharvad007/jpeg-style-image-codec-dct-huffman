@@ -1,6 +1,50 @@
-# JPEG-Style Image Codec
+# JPEG-Style Image Codec: DCT, Quantization and Huffman Coding from Scratch
 
-An image compressor written from scratch: DCT, quantization and Huffman
-coding.
+**An image compressor and decompressor written from scratch: colour transform, chroma subsampling, the 8×8 discrete cosine transform, perceptual quantization, zigzag run-length coding and Huffman codes. It is the baseline JPEG pipeline, checked stage by stage and then measured against libjpeg at the same quality settings.**
 
-Work in progress.
+![Crops at increasing quality](results/figures/crops.png)
+
+*A crop enlarged 2×: the original, then this codec at 0.13, 0.34 and 0.86 bits per pixel (the original is 24). The first shows the 8×8 blocks the method works in.*
+
+| Question | Measured answer |
+|---|---|
+| How much does it compress? | 23× on average at quality 75 across five photographs. |
+| Does it match a real JPEG encoder? | Files are 3% smaller than libjpeg's at the same quality setting, with PSNR 0.2 dB lower, over 60 comparisons. |
+| Is the decoder exact? | Decoding a file gives bit for bit the image the encoder's quantized data implies, on every test image. |
+| How good is Huffman coding here? | Within 0.7% of the entropy bound for the symbols it codes. |
+| Which technique saves the most? | Halving colour resolution: files are 29% larger without it. Zigzag ordering saves 8%, DC prediction 5%. |
+| Is the standard quantization table better? | Not by any number I could compute: a flat table gives 0.6 to 2.0 dB higher PSNR at the same file size. |
+
+The output is this project's own file format, not a `.jpg`: the compression is JPEG's, the container is not. Pure Python and NumPy.
+
+---
+
+## Contents
+
+1. [Summary of findings](#1-summary-of-findings)
+2. [How it works](#2-how-it-works)
+3. [Setup](#3-setup)
+4. [Results](#4-results)
+5. [What did not work](#5-what-did-not-work)
+6. [Limitations](#6-limitations)
+7. [Reproducing](#7-reproducing)
+8. [Repository layout](#8-repository-layout)
+9. [Testing](#9-testing)
+10. [References](#10-references)
+
+---
+
+## 1. Summary of findings
+
+| # | Finding | Section |
+|---|---|---|
+| 1 | **The pipeline reproduces libjpeg closely.** With the same tables and quality scaling, size is 87% to 99% of libjpeg's (mean 97%) and PSNR is 0.06 to 0.79 dB lower (mean 0.22). | §4.1 |
+| 2 | **Its small advantage in size is the container, not the compression.** The gap is largest at the lowest qualities, where a JPEG file's fixed headers are a large part of a tiny file. | §4.1 |
+| 3 | **Its small deficit in quality is the colour upsampling.** This decoder doubles colour samples by repetition; libjpeg interpolates. The deficit grows with quality, as other errors shrink. | §4.1 |
+| 4 | **86% of quantized coefficients are zero** at quality 75. Everything after quantization is about coding zeros cheaply. | §4.2 |
+| 5 | **Brightness detail is 79% of the file.** Colour, at a quarter of the samples and with coarser steps, is 12%. | §4.2 |
+| 6 | **Huffman coding is within 0.7% of the best any symbol-by-symbol code could do**, with tables built per image. libjpeg's default fixed tables cost 3% more at quality 70 and up to 54% more at quality 10. | §4.2 |
+| 7 | **The perceptual quantization table lowers PSNR.** At equal file size a single step size for all frequencies scores 0.6 to 2.0 dB higher on all five images, and higher SSIM on four. The standard table rests on human viewing experiments that these metrics do not capture and that I did not repeat. | §4.3 |
+| 8 | **It is 30 to 60 times slower than libjpeg**, being Python. | §4.4 |
+
+---
