@@ -42,3 +42,7 @@ Values: a positive value is written as is. A negative value `v` of size `s` is w
 Luma is padded to a multiple of 8 by repeating edge pixels. Colour planes are first padded to even dimensions, averaged 2×2, then padded to a multiple of 8. The decoder crops back. Repeating edges (instead of padding with zeros) avoids a sharp artificial edge in the last block, which would cost bits.
 
 Pixel values are shifted by −128 before the DCT so that the block average is centred on zero.
+
+## The direct reconstruction shortcut
+
+`codec.quantized` is the lossy half of the encoder and `codec.reconstruct` the lossy half of the decoder. `decode(encode(x))` must equal `reconstruct(quantized(x))` exactly, because the entropy coding between them is lossless. Tests assert this, the experiments check it once per image, and the sweeps then use the shortcut.
