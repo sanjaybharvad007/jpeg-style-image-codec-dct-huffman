@@ -66,3 +66,23 @@ RGB -> luma + 2 colour planes -> colour at half resolution -> 8x8 blocks -> DCT
 Decoding runs the same steps backwards. Steps 5 and 6 are exactly reversible.
 
 ---
+
+## 3. Setup
+
+- **Images**: five photographs bundled with scikit-learn and scikit-image, loaded from those installed packages (not stored here):
+
+| Image | Size |
+|---|---|
+| china | 640×427 |
+| flower | 640×427 |
+| coffee | 600×400 |
+| chelsea | 451×300 |
+| rocket | 640×427 |
+
+- **Reference**: libjpeg-turbo 3 through Pillow 13, with 4:2:0 subsampling and optimized Huffman tables, at the same quality numbers. This codec uses the same quantization tables and the same quality-to-table formula; a test confirms the tables are identical to the ones Pillow writes.
+- **Metrics**: bits per pixel; PSNR over RGB; SSIM on luma.
+- **Qualities**: 5 to 95 in twelve steps.
+
+Two of the images were distributed as JPEG files, so they have been through this kind of compression once already. That may flatter any JPEG-like codec on them.
+
+---
