@@ -114,3 +114,28 @@ def encode(rgb, opt=Options(), info=None):
             "zero_fraction": float(np.mean(np.concatenate([lv.ravel() for lv in levels]) == 0)),
         })
     return b"".join(out)
+
+
+def decode(data):
+    """Decompress bytes produced by encode back to an [h, w, 3] uint8 image."""
+    if data[:4] != MAGIC:
+        raise ValueError("not a JSC1 file")
+    w, h, quality, flags = struct.unpack(">HHBB", data[4:10])
+    opt = Options.from_flags(quality, flags)
+    pos, tables = 10, []
+    for _ in range(4):
+        (count,) = struct.unpack(">H", data[pos:pos + 2])
+        pairs = data[pos + 2:pos + 2 + 2 * count]
+        pos += 2 + 2 * count
+        codes = entropy.canonical({pairs[i]: pairs[i + 1] for i in range(0, len(pairs), 2)})
+        tables.append({(n, code): sym for sym, (code, n) in codes.items()})
+    ch, cw = (-(-h // 2), -(-w // 2)) if opt.subsample else (h, w)
+    levels = []
+    for i, (ph, pw) in enumerate(((h, w), (ch, cw), (ch, cw))):
+        (size,) = struct.unpack(">I", data[pos:pos + 4])
+        reader = entropy.BitReader(data[pos + 4:pos + 4 + size])
+        pos += 4 + size
+        bh, bw = -(-ph // 8), -(-pw // 8)
+        blocks = entropy.read_blocks(reader, bh * bw, tables[0 if i == 0 else 2], tables[1 if i == 0 else 3], opt.order(), opt.predict_dc)
+        levels.append(blocks.reshape(bh, bw, 8, 8))
+    return reconstruct(levels, (h, w), opt)
