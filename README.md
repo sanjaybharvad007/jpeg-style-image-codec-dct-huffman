@@ -164,3 +164,12 @@ For all five images, decoding the compressed file gives exactly the image comput
 Encoding takes 0.03 to 0.15 seconds and decoding 0.03 to 0.08; libjpeg takes about 2 milliseconds for either.
 
 ---
+
+## 5. What did not work
+
+- **Comparing quantization tables at the same quality number.** My first ablation reported the flat table as "40% smaller with 1.3 dB lower PSNR", which says nothing: both size and error changed. The comparison only means something at equal file size, so the flat table now has its own curve and is read off at the standard table's bit rate (§4.3).
+- **I expected the perceptual table to win on SSIM even if it lost on PSNR.** It does on one image of five.
+- **I expected to be several percent worse than libjpeg, not smaller.** The size advantage is headers, not skill (§4.1).
+- **Decoding in the experiment loop was too slow** to run for every quality, table and image, so the sweeps compute the decoded image directly from the quantized data. That shortcut is only legitimate because a test and a per-image check confirm the real decoder returns the identical image.
+
+---
