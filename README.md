@@ -186,3 +186,71 @@ Encoding takes 0.03 to 0.15 seconds and decoding 0.03 to 0.08; libjpeg takes abo
 - **Floating-point DCT.** Results could differ in the last bit between machines; the exactness checks compare encoder and decoder on the same machine.
 
 ---
+
+## 7. Reproducing
+
+Requirements: Python 3.10+, `pip install -r requirements.txt`.
+
+```bash
+make test                                            # 23 tests, under a second
+python3 scripts/compress.py photo.png photo.jsc --quality 60
+python3 scripts/compress.py photo.jsc back.png
+python3 scripts/run_experiments.py                   # about 30 seconds
+python3 scripts/report.py
+```
+
+The comparison numbers depend on the installed libjpeg and on which sample images your scikit-learn and scikit-image versions bundle.
+
+---
+
+## 8. Repository layout
+
+```
+codec/
+  color.py     RGB <-> YCbCr, padding, chroma down- and upsampling
+  dct.py       8x8 DCT as a matrix; cutting planes into blocks
+  quant.py     standard tables, quality scaling, quantize and dequantize
+  entropy.py   zigzag, run-length symbols, Huffman codes, bit reader and writer
+  codec.py     encode, decode and the file format
+  metrics.py   PSNR and SSIM
+  images.py    test photographs and a synthetic image
+scripts/
+  compress.py          compress or decompress a file
+  run_experiments.py   rate-distortion sweep, ablations, decode checks
+  report.py            figures and tables
+tests/         23 tests
+results/       measurements, tables, figures
+docs/
+  DESIGN.md          format and decisions
+  EXPERIMENT_LOG.md  what was tried, in order
+```
+
+---
+
+## 9. Testing
+
+- **DCT** equals SciPy's orthonormal DCT, inverts exactly and preserves energy.
+- **Colour**: round trip within one level; grey has zero colour difference; padding and resampling shapes.
+- **Quantization tables** equal the ones Pillow writes into a JPEG at the same quality.
+- **Zigzag** is a permutation in order of increasing frequency.
+- **Value coding** round-trips every integer from −2047 to 2047.
+- **Huffman codes** are prefix-free, complete (Kraft sum of 1) and within one bit per symbol of entropy.
+- **Symbol streams** round-trip, including empty blocks, runs of more than 15 zeros and blocks with no end marker, in both scan orders with and without DC prediction.
+- **End to end**: decoding equals direct reconstruction exactly for five option sets on two image sizes, one of them not a multiple of 8 or 2.
+- **Accounting**: header plus planes equals the file size; every stream is at or above its entropy bound.
+- **Against libjpeg**: PSNR within 1 dB and size within 25% at quality 75.
+
+---
+
+## 10. References
+
+- Wallace. *The JPEG Still Picture Compression Standard.* Communications of the ACM, 1991.
+- ITU-T Recommendation T.81 (ISO/IEC 10918-1). *Digital Compression and Coding of Continuous-Tone Still Images*, 1992. (Annex K: the quantization and Huffman tables.)
+- Ahmed, Natarajan, Rao. *Discrete Cosine Transform.* IEEE Transactions on Computers, 1974.
+- Huffman. *A Method for the Construction of Minimum-Redundancy Codes.* Proceedings of the IRE, 1952.
+- Wang, Bovik, Sheikh, Simoncelli. *Image Quality Assessment: From Error Visibility to Structural Similarity.* IEEE Transactions on Image Processing, 2004.
+- Independent JPEG Group. *libjpeg* (quality scaling of the tables).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
