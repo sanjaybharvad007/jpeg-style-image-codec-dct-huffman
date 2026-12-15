@@ -115,3 +115,28 @@ The two curves lie on top of each other, which is the point: same transform, sam
 - **Quality.** After decoding, colour planes must be brought back to full resolution. libjpeg interpolates between samples; this decoder repeats each one. The resulting error is small and constant, so it matters more as everything else gets more accurate.
 
 Neither explanation was isolated experimentally (for example by adding interpolation and re-measuring).
+
+### 4.2 Where the bits go, and what each technique saves
+
+![Ablation](results/figures/fig2_ablation.png)
+
+At quality 75, averaged over the five images:
+
+| | |
+|---|---:|
+| Compression against raw RGB | 22.9× |
+| Quantized coefficients equal to zero | 86% |
+| Bits spent on luma AC / luma DC / chroma AC / chroma DC | 79% / 8% / 9% / 3% |
+| Huffman bits relative to the entropy bound | 1.007 |
+
+Removing one technique at a time:
+
+| Removed | File size | PSNR |
+|---|---:|---:|
+| DC prediction | +5% | unchanged |
+| Zigzag (rows instead) | +8% | unchanged |
+| Chroma subsampling | +29% | +0.8 to +2.4 dB |
+
+DC prediction and zigzag are free: they change only how the same numbers are written down. Subsampling is the one real trade, a quarter of the file for a decibel or two.
+
+Building Huffman tables per image is also nearly free and worth having: libjpeg with its fixed default tables writes files 3% larger at quality 70, and up to 54% larger at quality 10, where the default tables fit the statistics worst.
