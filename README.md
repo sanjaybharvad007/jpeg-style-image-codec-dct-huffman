@@ -48,3 +48,21 @@ The output is this project's own file format, not a `.jpg`: the compression is J
 | 8 | **It is 30 to 60 times slower than libjpeg**, being Python. | §4.4 |
 
 ---
+
+## 2. How it works
+
+```
+RGB -> luma + 2 colour planes -> colour at half resolution -> 8x8 blocks -> DCT
+    -> divide by step sizes and round -> zigzag order -> runs of zeros -> Huffman codes -> file
+```
+
+1. **Colour transform** (`codec/color.py`). RGB becomes one brightness plane (luma) and two colour-difference planes. Detail is mostly in the first.
+2. **Chroma subsampling.** The two colour planes are averaged down to half resolution in each direction. Vision is much less sharp for colour than for brightness.
+3. **DCT** (`codec/dct.py`). Each 8×8 block is rewritten as a weighted sum of 64 cosine patterns, from flat to finely checkered. For photographs nearly all the weight lands on the first few.
+4. **Quantization** (`codec/quant.py`). Each weight is divided by a step size and rounded. This is the only step that loses information. The standard table uses small steps for coarse patterns and large ones for fine patterns; a quality setting from 1 to 100 scales it.
+5. **Zigzag and run-length** (`codec/entropy.py`). The 64 numbers are read from coarse to fine, which gathers the zeros at the end. The block average (DC) is stored as a difference from the previous block's. The rest (AC) become events of the form "n zeros, then this value", with a single symbol for "the rest is zero".
+6. **Huffman coding.** Events that occur often get short codes. The code is built from each image's own statistics and stored in the file as a list of code lengths.
+
+Decoding runs the same steps backwards. Steps 5 and 6 are exactly reversible.
+
+---
