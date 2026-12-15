@@ -21,3 +21,12 @@ Size and error both moved. Added a full rate-distortion curve for the flat table
 ## 4. Figures
 
 The ablation figure's value label ran into the neighbouring panel's axis labels; widened the gap.
+
+## Not done
+
+- Writing real JPEG files.
+- Interpolating colour on decode, to test the explanation for the PSNR gap.
+- Length-limited Huffman codes.
+- A faster implementation.
+- A viewing study for the quantization tables.
+- More and larger images.
