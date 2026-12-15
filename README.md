@@ -156,3 +156,11 @@ The standard table is the heart of JPEG's claim to be perceptual, so I compared 
 | rocket | 0.71 | 31.43 | 32.36 | 0.9638 | 0.9697 |
 
 The flat table wins on PSNR everywhere and on SSIM on four of five. That is expected for PSNR: it counts every error equally, and equal step sizes minimise exactly that. The standard table deliberately puts more error into fine detail, where the people in the original experiments did not notice it. Neither metric here knows what people notice, and I did not run a viewing test, so this project cannot say which table looks better; only that the standard one is not better by these numbers.
+
+### 4.4 Correctness and speed
+
+For all five images, decoding the compressed file gives exactly the image computed directly from the encoder's quantized coefficients: the entropy coding loses nothing.
+
+Encoding takes 0.03 to 0.15 seconds and decoding 0.03 to 0.08; libjpeg takes about 2 milliseconds for either.
+
+---
