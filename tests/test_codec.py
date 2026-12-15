@@ -46,3 +46,57 @@ def test_quality_scaling_matches_the_reference_library():
     assert np.array_equal(np.array(ref[0]), quant.table(quant.LUMA, 75).ravel()[entropy.ZIGZAG]) or \
         np.array_equal(np.array(ref[0]).reshape(8, 8), quant.table(quant.LUMA, 75))
     assert sorted(ref[1]) == sorted(quant.table(quant.CHROMA, 75).ravel().tolist())
+
+
+def test_zigzag_is_a_permutation_ordered_by_frequency():
+    z = entropy.ZIGZAG
+    assert sorted(z.tolist()) == list(range(64)) and z[:6].tolist() == [0, 1, 8, 16, 9, 2] and z[-1] == 63
+    diag = [(i // 8) + (i % 8) for i in z]
+    assert diag == sorted(diag)
+
+
+def test_value_bits_round_trip():
+    for v in list(range(-2047, 2048)):
+        s = entropy.size_of(v)
+        assert 0 <= entropy.value_bits(v, s) < max(1, 1 << s)
+        assert entropy.value_from_bits(entropy.value_bits(v, s), s) == v
+    assert [entropy.size_of(v) for v in (0, 1, -1, 2, 3, -3, 4, 255, -256)] == [0, 1, 1, 2, 2, 2, 3, 8, 9]
+
+
+def test_huffman_codes_are_prefix_free_and_near_entropy():
+    rng = np.random.default_rng(2)
+    freq = {s: int(n) for s, n in enumerate(rng.zipf(1.5, 40))}
+    lengths = entropy.code_lengths(freq)
+    codes = entropy.canonical(lengths)
+    words = [format(c, f"0{n}b") for c, n in codes.values()]
+    assert len(set(words)) == len(words)
+    assert not any(a != b and b.startswith(a) for a in words for b in words)
+    assert abs(sum(2.0 ** -n for n in lengths.values()) - 1) < 1e-12   # Kraft: the code is complete
+    total = sum(freq.values())
+    avg = sum(freq[s] * lengths[s] for s in freq) / total
+    h = -sum(n / total * np.log2(n / total) for n in freq.values())
+    assert h <= avg < h + 1
+    assert entropy.code_lengths({7: 5}) == {7: 1}
+
+
+def test_symbol_stream_round_trip_including_long_zero_runs():
+    rng = np.random.default_rng(3)
+    levels = np.zeros((50, 8, 8), np.int32)
+    mask = rng.random((50, 8, 8)) < 0.08
+    levels[mask] = rng.integers(-300, 300, mask.sum())
+    levels[0] = 0                      # an empty block
+    levels[1] = 0
+    levels[1, 7, 7] = 5                # 62 zeros then a value: needs ZRL symbols
+    levels[2] = rng.integers(-5, 6, (8, 8))   # a dense block that ends without EOB
+    levels[2, 7, 7] = 1
+    for order in (entropy.ZIGZAG, entropy.ROW_ORDER):
+        for predict in (True, False):
+            dc, ac = entropy.symbols(levels, order, predict)
+            lengths = [entropy.code_lengths({s: sum(1 for x in st if x[0] == s) for s in {x[0] for x in st}}) for st in (dc, ac)]
+            codes = [entropy.canonical(l) for l in lengths]
+            w = entropy.BitWriter()
+            entropy.write_stream(w, dc, ac, *codes)
+            tables = [{(n, c): s for s, (c, n) in cs.items()} for cs in codes]
+            back = entropy.read_blocks(entropy.BitReader(w.to_bytes()), 50, *tables, order, predict)
+            assert np.array_equal(back, levels)
+    assert any(s == entropy.ZRL for s, _, _ in entropy.symbols(levels)[1])
