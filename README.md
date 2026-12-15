@@ -173,3 +173,16 @@ Encoding takes 0.03 to 0.15 seconds and decoding 0.03 to 0.08; libjpeg takes abo
 - **Decoding in the experiment loop was too slow** to run for every quality, table and image, so the sweeps compute the decoded image directly from the quantized data. That shortcut is only legitimate because a test and a per-image check confirm the real decoder returns the identical image.
 
 ---
+
+## 6. Limitations
+
+- **Not a JPEG file.** No JFIF markers, so no other program can open the output. The pipeline is baseline JPEG's; interoperability was not the goal.
+- **Baseline only.** No progressive mode, no arithmetic coding, no restart markers, no 4:2:2, no greyscale mode, no trellis quantization or any encoder-side optimization.
+- **Colour upsampling by repetition**, which costs up to 0.8 dB against libjpeg (§4.1).
+- **Slow.** Python loops over symbols; 30 to 60 times libjpeg's time.
+- **Huffman codes are not length-limited.** Real JPEG caps codes at 16 bits; the longest here was 16, by luck of the data.
+- **Five smallish photographs**, two of them previously JPEG-compressed. No large or synthetic test set, no text or line art.
+- **PSNR and SSIM only.** No perceptual study, which is the only thing that could settle §4.3.
+- **Floating-point DCT.** Results could differ in the last bit between machines; the exactness checks compare encoder and decoder on the same machine.
+
+---
