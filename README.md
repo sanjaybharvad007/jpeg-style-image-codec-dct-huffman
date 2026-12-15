@@ -86,3 +86,32 @@ Decoding runs the same steps backwards. Steps 5 and 6 are exactly reversible.
 Two of the images were distributed as JPEG files, so they have been through this kind of compression once already. That may flatter any JPEG-like codec on them.
 
 ---
+
+## 4. Results
+
+Full tables: [`results/tables.md`](results/tables.md).
+
+### 4.1 Against libjpeg
+
+![Rate-distortion](results/figures/fig1_rate_distortion.png)
+
+At the same quality setting (three of the five images shown; the others are in the tables file):
+
+| Image | Quality | This codec: bits/pixel, PSNR | Size relative to libjpeg | PSNR difference |
+|---|---:|---|---:|---:|
+| china | 10 | 0.33, 22.6 dB | 0.97 | −0.07 dB |
+| china | 50 | 1.15, 27.0 dB | 0.98 | −0.09 dB |
+| china | 90 | 2.84, 33.5 dB | 0.99 | −0.46 dB |
+| flower | 10 | 0.16, 28.2 dB | 0.95 | −0.21 dB |
+| flower | 50 | 0.50, 32.9 dB | 0.98 | −0.31 dB |
+| flower | 90 | 1.36, 36.3 dB | 0.98 | −0.76 dB |
+| chelsea | 10 | 0.21, 28.4 dB | 0.93 | −0.09 dB |
+| chelsea | 50 | 0.75, 33.8 dB | 0.97 | −0.10 dB |
+| chelsea | 90 | 2.00, 38.9 dB | 0.99 | −0.16 dB |
+
+The two curves lie on top of each other, which is the point: same transform, same tables, same kind of entropy code. The two differences that remain have ordinary explanations.
+
+- **Size.** A JPEG file carries several hundred bytes of markers and tables regardless of content; this format's header is smaller. On the smallest image this codec's file is 13% smaller than libjpeg's at quality 5 and 1% smaller at quality 90.
+- **Quality.** After decoding, colour planes must be brought back to full resolution. libjpeg interpolates between samples; this decoder repeats each one. The resulting error is small and constant, so it matters more as everything else gets more accurate.
+
+Neither explanation was isolated experimentally (for example by adding interpolation and re-measuring).
