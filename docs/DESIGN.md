@@ -24,3 +24,7 @@ flags      u8        bit 0: colour at half resolution
 Quantization tables are not stored: they follow from the quality and the flat-table flag.
 
 Each plane is its own bit stream. JPEG interleaves the planes block by block so a decoder can show the picture as it arrives; that matters for a network format and not here.
+
+## Canonical Huffman codes
+
+Only code lengths are stored. Both sides sort symbols by (length, symbol) and hand out consecutive codes, shifting left when the length grows. The decoder builds a map from (length, code) to symbol and reads one bit at a time until it has a match.
