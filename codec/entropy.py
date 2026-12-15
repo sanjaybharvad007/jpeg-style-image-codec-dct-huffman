@@ -70,3 +70,41 @@ def symbols(levels, order=ZIGZAG, predict_dc=True):
         if last < 63:
             ac.append((EOB, 0, 0))
     return dc, ac
+
+
+def code_lengths(freq):
+    """Huffman code length of each symbol with a non-zero count."""
+    heap = [(n, i, (s,)) for i, (s, n) in enumerate(sorted(freq.items())) if n > 0]
+    if len(heap) == 1:
+        return {heap[0][2][0]: 1}
+    heapq.heapify(heap)
+    length = {s: 0 for _, _, (s,) in heap}
+    tie = len(heap)
+    while len(heap) > 1:
+        a, b = heapq.heappop(heap), heapq.heappop(heap)
+        for s in a[2] + b[2]:
+            length[s] += 1
+        heapq.heappush(heap, (a[0] + b[0], tie, a[2] + b[2]))
+        tie += 1
+    return length
+
+
+def canonical(lengths):
+    """Assign codes from lengths alone: shorter codes first, then by symbol.
+    Only the lengths need to be stored for the decoder to rebuild the codes."""
+    codes, code, prev = {}, 0, 0
+    for sym, n in sorted(lengths.items(), key=lambda kv: (kv[1], kv[0])):
+        code <<= n - prev
+        codes[sym] = (code, n)
+        code += 1
+        prev = n
+    return codes
+
+
+def entropy_bits(stream):
+    """The fewest bits any symbol-by-symbol code could use for the symbols
+    (Shannon entropy), plus the raw value bits."""
+    syms = np.array([s for s, _, _ in stream])
+    _, counts = np.unique(syms, return_counts=True)
+    p = counts / counts.sum()
+    return float(-(counts * np.log2(p)).sum()) + sum(n for _, _, n in stream)
