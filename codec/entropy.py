@@ -108,3 +108,81 @@ def entropy_bits(stream):
     _, counts = np.unique(syms, return_counts=True)
     p = counts / counts.sum()
     return float(-(counts * np.log2(p)).sum()) + sum(n for _, _, n in stream)
+
+
+class BitWriter:
+    def __init__(self):
+        self.parts, self.bits = [], 0
+
+    def write(self, value, n):
+        if n:
+            self.parts.append(format(value, f"0{n}b"))
+            self.bits += n
+
+    def to_bytes(self):
+        s = "".join(self.parts)
+        s += "0" * (-len(s) % 8)
+        return int(s, 2).to_bytes(len(s) // 8, "big") if s else b""
+
+
+class BitReader:
+    def __init__(self, data):
+        self.bits = np.unpackbits(np.frombuffer(data, np.uint8)).tolist()
+        self.pos = 0
+
+    def read(self, n):
+        v = 0
+        for b in self.bits[self.pos:self.pos + n]:
+            v = v << 1 | b
+        self.pos += n
+        return v
+
+    def symbol(self, table):
+        """Read one Huffman symbol. `table` maps (length, code) to symbol."""
+        code, n = 0, 0
+        while True:
+            code = code << 1 | self.bits[self.pos]
+            self.pos += 1
+            n += 1
+            if (n, code) in table:
+                return table[n, code]
+
+
+def write_stream(w, dc, ac, dc_codes, ac_codes):
+    """Interleave the two streams block by block, as the decoder reads them."""
+    it = iter(ac)
+    for sym, bits, n in dc:
+        w.write(*dc_codes[sym])
+        w.write(bits, n)
+        count = 1
+        while count < 64:
+            sym, bits, n = next(it)
+            w.write(*ac_codes[sym])
+            w.write(bits, n)
+            if sym == EOB:
+                break
+            count += (sym >> 4) + 1
+
+
+def read_blocks(r, n_blocks, dc_table, ac_table, order=ZIGZAG, predict_dc=True):
+    """Decode n_blocks blocks to [n_blocks, 8, 8] quantized coefficients."""
+    out = np.zeros((n_blocks, 64), np.int32)
+    prev = 0
+    for b in range(n_blocks):
+        s = r.symbol(dc_table)
+        d = value_from_bits(r.read(s), s)
+        prev = prev + d if predict_dc else d
+        block = [0] * 64
+        block[0] = prev
+        i = 1
+        while i < 64:
+            sym = r.symbol(ac_table)
+            if sym == EOB:
+                break
+            run, s = sym >> 4, sym & 15
+            i += run
+            if sym != ZRL:
+                block[i] = value_from_bits(r.read(s), s)
+            i += 1
+        out[b, order] = block
+    return out.reshape(n_blocks, 8, 8)
