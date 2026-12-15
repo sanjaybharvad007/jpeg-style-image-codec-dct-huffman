@@ -140,3 +140,19 @@ Removing one technique at a time:
 DC prediction and zigzag are free: they change only how the same numbers are written down. Subsampling is the one real trade, a quarter of the file for a decibel or two.
 
 Building Huffman tables per image is also nearly free and worth having: libjpeg with its fixed default tables writes files 3% larger at quality 70, and up to 54% larger at quality 10, where the default tables fit the statistics worst.
+
+### 4.3 The quantization table
+
+![Quantization tables](results/figures/fig3_quantization_tables.png)
+
+The standard table is the heart of JPEG's claim to be perceptual, so I compared it with the simplest alternative: one step size for every frequency. At the file size the standard table produces at quality 70:
+
+| Image | Bits/pixel | PSNR, standard | PSNR, flat | SSIM, standard | SSIM, flat |
+|---|---:|---:|---:|---:|---:|
+| china | 1.62 | 29.13 | 31.14 | 0.9489 | 0.9636 |
+| flower | 0.68 | 34.01 | 34.80 | 0.9767 | 0.9717 |
+| coffee | 1.21 | 31.66 | 32.80 | 0.9380 | 0.9402 |
+| chelsea | 1.05 | 35.36 | 35.98 | 0.9527 | 0.9559 |
+| rocket | 0.71 | 31.43 | 32.36 | 0.9638 | 0.9697 |
+
+The flat table wins on PSNR everywhere and on SSIM on four of five. That is expected for PSNR: it counts every error equally, and equal step sizes minimise exactly that. The standard table deliberately puts more error into fine detail, where the people in the original experiments did not notice it. Neither metric here knows what people notice, and I did not run a viewing test, so this project cannot say which table looks better; only that the standard one is not better by these numbers.
