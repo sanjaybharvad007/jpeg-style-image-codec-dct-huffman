@@ -36,3 +36,9 @@ DC: the symbol is the number of bits in the difference from the previous block's
 AC: the symbol is `run × 16 + size`: how many zeros precede the value, and how many bits the value takes. Two special symbols: `0x00` means the rest of the block is zero, `0xF0` means sixteen zeros with no value. A block whose last coefficient is non-zero has no end marker.
 
 Values: a positive value is written as is. A negative value `v` of size `s` is written as `v + 2^s − 1`, which always starts with a 0 bit, so the first bit distinguishes sign.
+
+## Planes and padding
+
+Luma is padded to a multiple of 8 by repeating edge pixels. Colour planes are first padded to even dimensions, averaged 2×2, then padded to a multiple of 8. The decoder crops back. Repeating edges (instead of padding with zeros) avoids a sharp artificial edge in the last block, which would cost bits.
+
+Pixel values are shifted by −128 before the DCT so that the block average is centred on zero.
